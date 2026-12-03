@@ -8,6 +8,11 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  # 自己登録を無効にする。ユーザーは、管理者だけが作る（ログイン画面の「Sign up」のリンクも消える）
+  admin_create_user_config {
+    allow_admin_create_user_only = true
+  }
+
   # CloudTrailの操作者ARNと、ログインした人を突き合わせるための属性（申告時に一致を確認する）
   schema {
     name                = "iam_arn"
@@ -45,6 +50,10 @@ resource "aws_cognito_user_group" "developers" {
 resource "aws_cognito_user_pool_domain" "main" {
   domain       = "${var.prefix}-drift-${data.aws_caller_identity.current.account_id}"
   user_pool_id = aws_cognito_user_pool.main.id
+
+  # マネージドログイン(新しいログイン画面)。日本語表示(lang=ja)に必要。ユーザープールは、Essentialsプランで、条件を満たしている
+  # 従来の画面に戻すときは、1にする
+  managed_login_version = 2
 }
 
 data "aws_caller_identity" "current" {}
@@ -145,4 +154,22 @@ resource "aws_cognito_user_pool_client" "test_cli" {
 
   generate_secret     = false
   explicit_auth_flows = ["ALLOW_ADMIN_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"]
+}
+
+# マネージドログインでは、ログイン画面を使うアプリクライアントごとに、見た目の設定が必要
+# Cognito が用意している既定の見た目を使う（色やロゴを変えるときは、settings を指定する）
+resource "aws_cognito_managed_login_branding" "web" {
+  user_pool_id                = aws_cognito_user_pool.main.id
+  client_id                   = aws_cognito_user_pool_client.web.id
+  use_cognito_provided_values = true
+
+  depends_on = [aws_cognito_user_pool_domain.main] // ドメインが、マネージドログインになってから作る
+}
+
+resource "aws_cognito_managed_login_branding" "claude_code" {
+  user_pool_id                = aws_cognito_user_pool.main.id
+  client_id                   = aws_cognito_user_pool_client.claude_code.id
+  use_cognito_provided_values = true
+
+  depends_on = [aws_cognito_user_pool_domain.main]
 }

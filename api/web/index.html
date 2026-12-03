@@ -6,9 +6,11 @@
 <title>構成ドリフトの申告・承認</title>
 <style nonce="__NONCE__">
   :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --text:#1f2933; --sub:#52606d; --line:#d9dee4;
-          --accent:#0b6bcb; --danger:#c62828; --ok:#1b7f3b; }
+          --accent:#0b6bcb; --danger:#c62828; --ok:#1b7f3b;
+          --on-accent:#fff; --field-line:#7b8794; }
   @media (prefers-color-scheme: dark) { :root { --bg:#14181c; --card:#1e242b; --text:#e6e9ec; --sub:#9aa5b1;
-          --line:#323b45; --accent:#5aa9f0; --danger:#ff8a80; --ok:#6fd08c; } }
+          --line:#323b45; --accent:#5aa9f0; --danger:#ff8a80; --ok:#6fd08c;
+          --on-accent:#14181c; --field-line:#6b7785; } }
   * { box-sizing: border-box; }
   body { margin:0; padding:16px; background:var(--bg); color:var(--text);
          font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height:1.7; }
@@ -20,12 +22,15 @@
   .label { flex:0 0 7.5em; color:var(--sub); font-size:.9rem; }
   .value { flex:1; word-break:break-all; white-space:pre-wrap; }
   button { font:inherit; padding:10px 18px; border-radius:8px; border:1px solid var(--accent);
-           background:var(--accent); color:#fff; cursor:pointer; }
+           background:var(--accent); color:var(--on-accent); cursor:pointer; }
   button.sub { background:transparent; color:var(--accent); }
   button:disabled { opacity:.5; cursor:not-allowed; }
-  textarea, input[type=text] { width:100%; font:inherit; padding:8px; border-radius:8px; border:1px solid var(--line);
+  textarea, input[type=text] { width:100%; font:inherit; padding:8px; border-radius:8px; border:1px solid var(--field-line);
            background:var(--bg); color:var(--text); }
+  ::placeholder { color:var(--sub); opacity:1; }
+  label { display:block; font-weight:600; margin-bottom:4px; }
   .msg { padding:10px 12px; border-radius:8px; margin-top:12px; border:1px solid var(--line); }
+  .msg:empty { padding:0; margin:0; border:0; height:0; overflow:hidden; }
   .msg.ok { border-color:var(--ok); color:var(--ok); }
   .msg.err { border-color:var(--danger); color:var(--danger); }
   .item { display:block; width:100%; text-align:left; margin:0 0 8px; padding:10px 12px; border:1px solid var(--line);
@@ -40,14 +45,36 @@
   .quote { border-left:4px solid var(--accent); padding:8px 12px; margin:8px 0 0; white-space:pre-wrap; word-break:break-all; }
   .who { color:var(--sub); font-size:.9rem; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
   .status { font-weight:bold; }
+  .center { text-align:center; }
+  h2.title { font-size:1.05rem; margin-top:0; }
+  .flush { margin:0; }
+  .flush-bottom { margin-bottom:0; }
+  /* ログイン前の画面: Cognito のサインイン画面と同じ雰囲気の背景。暗い配色の設定でも、この画面だけは明るくする */
+  .bg-shapes { display:none; }
+  body.login-view { --bg:#f5f5f5; --card:#fff; --text:#1f2933; --sub:#52606d; --line:#cfd4da; --accent:#0b6bcb;
+          --danger:#c62828; --ok:#1b7f3b; --on-accent:#fff; --field-line:#7b8794; color-scheme:light;
+          background:#f5f5f5; min-height:100vh; }
+  body.login-view .bg-shapes { display:block; position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+  .bg-shapes span { position:absolute; display:block; }
+  .bg-shapes .s1 { width:83vw; height:83vw; left:48vw; top:-52vw; border-radius:50%;
+          background:linear-gradient(90deg, #e3d0fa 0%, #f0e4dc 55%, #faf3c8 100%); }
+  .bg-shapes .s2 { inset:0; clip-path:polygon(0 16%, 41.5% 71%, 29% 100%, 0 100%);
+          background:linear-gradient(180deg, #e6e9ff 0%, #eee2fb 100%); }
+  .bg-shapes .s3 { left:74%; top:67%; right:0; bottom:0; border-top-left-radius:24px;
+          background:linear-gradient(180deg, #eee4fb 0%, #e8ebfd 100%); }
+  body.login-view main { padding-top:10vh; }
+  body.login-view h1 { text-align:center; font-size:1.4rem; margin-bottom:20px; }
+  body.login-view #login { max-width:600px; margin-left:auto; margin-right:auto; padding:32px; }
+  body.login-view #login p { text-wrap:balance; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body data-config="__CONFIG__">
+<div class="bg-shapes" aria-hidden="true"><span class="s1"></span><span class="s2"></span><span class="s3"></span></div>
 <main>
   <h1>構成ドリフトの申告・承認</h1>
 
-  <section id="login" class="card" hidden>
+  <section id="login" class="card center" hidden>
     <p>変更の内容を見て、申告や承認をするには、ログインが必要です。</p>
     <button id="login-btn" type="button">ログインして続ける</button>
   </section>
@@ -59,11 +86,12 @@
     </div>
 
     <section id="list" class="card" hidden>
-      <h2 style="font-size:1.05rem;margin-top:0">最近の検知</h2>
+      <h2 id="list-title" class="title" tabindex="-1">最近の検知</h2>
       <div id="list-body"></div>
       <details>
         <summary>通知のIDで開く</summary>
-        <p><input id="event-input" type="text" placeholder="通知のID（例: e390737a-d4b0-5910-9218-776ad4a054b9）"></p>
+        <p><label for="event-input">通知のID</label>
+        <input id="event-input" type="text" autocomplete="off" placeholder="例: e390737a-d4b0-5910-9218-776ad4a054b9"></p>
         <p><button id="open-btn" type="button">開く</button></p>
       </details>
     </section>
@@ -71,36 +99,38 @@
     <p id="backbar" hidden><button id="back-btn" type="button" class="sub">← 一覧に戻る</button></p>
 
     <section id="event" class="card" hidden>
+      <h2 id="event-title" class="title" tabindex="-1">変更の内容</h2>
       <div id="detail"></div>
     </section>
 
     <section id="mine" class="card" hidden>
-      <h2 style="font-size:1.05rem;margin-top:0">あなたが申告しました</h2>
-      <p style="margin-bottom:0">あなたが入力した理由:</p>
+      <h2 class="title">あなたが申告しました</h2>
+      <p class="flush-bottom">あなたが入力した理由:</p>
       <p id="mine-reason" class="quote"></p>
     </section>
 
     <section id="note" class="card" hidden>
-      <p id="note-text" style="margin:0"></p>
+      <p id="note-text" class="flush"></p>
     </section>
 
     <section id="attest" class="card" hidden>
-      <h2 style="font-size:1.05rem;margin-top:0">申告する</h2>
+      <h2 class="title">申告する</h2>
       <p>この変更を自分で行った場合だけ、理由を書いて申告できます。</p>
-      <textarea id="reason" rows="4" placeholder="変更した理由"></textarea>
+      <label for="reason">変更した理由</label>
+      <textarea id="reason" rows="4" placeholder="例: 通しの動作確認のため、SSHを一時的に開けた"></textarea>
       <p><button id="attest-btn" type="button">申告する</button></p>
     </section>
 
     <section id="approve" class="card" hidden>
-      <h2 style="font-size:1.05rem;margin-top:0">承認する</h2>
+      <h2 class="title">承認する</h2>
       <p>申告者より権限が高い人だけが承認できます（申告者本人は承認できません）。</p>
       <p><button id="approve-btn" type="button">承認する</button></p>
     </section>
 
-    <div id="message" class="msg" hidden></div>
+    <div id="message" class="msg" role="status" tabindex="-1"></div>
   </section>
 
-  <p id="fatal" class="msg err" hidden></p>
+  <p id="fatal" class="msg err" role="alert"></p>
 </main>
 
 <script nonce="__NONCE__">
@@ -115,11 +145,23 @@
   let eventId = null;
 
   // ---- 表示のための小さな部品（外から来た文字は、必ず textContent で入れる）----
-  const show = (id, on) => { $(id).hidden = !on; };
-  const showMessage = (text, ok) => {
-    const el = $('message'); el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); el.hidden = false;
+  const show = (id, on) => {
+    $(id).hidden = !on;
+    if (id === 'login') document.body.classList.toggle('login-view', on);  // ログイン前の画面だけ、明るい背景にする
   };
-  const fatal = (text) => { const el = $('fatal'); el.textContent = text; el.hidden = false; };
+  // メッセージ欄は、最初から置いておき、中の文字だけ入れ替える（スクリーンリーダーに、読み上げられるようにするため）
+  const showMessage = (text, ok) => {
+    const el = $('message'); el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err');
+  };
+  const clearMessage = () => { const el = $('message'); el.textContent = ''; el.className = 'msg'; };
+  const fatal = (text) => { $('fatal').textContent = text; };
+
+  // 画面を切り替えたあと、キーボードの人が先頭からやり直しにならないよう、新しい内容の見出しへフォーカスを移す
+  const BASE_TITLE = document.title;
+  const setTitle = (sub) => { document.title = sub ? sub + ' - ' + BASE_TITLE : BASE_TITLE; };
+  const focusOn = (id) => { const el = $(id); if (el) el.focus(); };
+  const focusResult = (sectionId, headingId) => focusOn($(sectionId).hidden ? 'message' : headingId);
+  const RETRY = '時間をおいて、もう一度お試しください。';
 
   const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const randomString = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -149,6 +191,7 @@
       response_type: 'code', client_id: cfg.clientId, redirect_uri: cfg.redirectUri,
       scope: 'openid email profile', code_challenge: b64url(await sha256(verifier)),
       code_challenge_method: 'S256', state,
+      lang: 'ja',  // ログイン画面を日本語にする（選んだ言語は、Cookie に残る）
     });
     location.assign(cfg.authorizeUrl + '?' + params.toString());
   };
@@ -207,6 +250,7 @@
       row.append(l, v); box.append(row);
     }
     show('event', true);
+    setTitle(item.resource_name || '');
 
     // ボタンは、サーバーが「この人はできる」と返したときだけ出す（申告者本人には、承認のボタンを出さない）
     const v = item.viewer || {};
@@ -223,7 +267,7 @@
   const loadEvent = async () => {
     show('event', false); show('attest', false); show('approve', false);
     const r = await callApi('GET', '/events/' + encodeURIComponent(eventId));
-    if (!r.ok) { showMessage(r.data.message || '内容を取得できませんでした。', false); return; }
+    if (!r.ok) { showMessage(r.data.message || '内容を取得できませんでした。' + RETRY, false); return; }
     renderEvent(r.data);
   };
 
@@ -231,16 +275,17 @@
     button.disabled = true;
     try {
       const r = await callApi('POST', '/' + action + '/' + encodeURIComponent(eventId), body);
-      showMessage(r.data.message || (r.ok ? '完了しました。' : '失敗しました。'), r.ok);
+      showMessage(r.data.message || (r.ok ? '完了しました。' : '失敗しました。' + RETRY), r.ok);
       if (r.ok) await loadEvent();
     } catch (e) { showMessage(e.message, false); } finally { button.disabled = false; }
+    focusOn('message');  // 押したボタンが消えても、フォーカスを失わせない。結果の文を、そのまま読める
   };
 
   // ---- 一覧 ----
   const loadList = async () => {
     const box = $('list-body'); box.textContent = '読み込み中…'; show('list', true);
     const r = await callApi('GET', '/events');
-    if (!r.ok) { box.textContent = ''; showMessage(r.data.message || '一覧を取得できませんでした。', false); return; }
+    if (!r.ok) { box.textContent = ''; showMessage(r.data.message || '一覧を取得できませんでした。' + RETRY, false); return; }
     box.textContent = '';
     if (!r.data.events.length) { box.textContent = 'まだ検知はありません。'; return; }
     for (const e of r.data.events) {
@@ -258,21 +303,23 @@
   };
 
   // ---- 画面の切り替え（URLの ?event= で決まる。ブラウザの「戻る」にも対応する）----
-  const route = () => {
+  const route = (moveFocus) => {
     const q = new URLSearchParams(location.search).get('event');
     eventId = EVENT_ID.test(q || '') ? q : null;
-    show('message', false);
+    clearMessage();
     ['event', 'attest', 'approve', 'mine', 'note'].forEach((id) => show(id, false));
     if (eventId) {
       show('list', false); show('backbar', true);
-      loadEvent().catch((e) => showMessage(e.message, false));
+      loadEvent().catch((e) => showMessage(e.message, false))
+        .then(() => { if (moveFocus) focusResult('event', 'event-title'); });
     } else {
-      show('backbar', false);
-      loadList().catch((e) => showMessage(e.message, false));
+      show('backbar', false); setTitle('');
+      loadList().catch((e) => showMessage(e.message, false))
+        .then(() => { if (moveFocus) focusResult('list', 'list-title'); });
     }
   };
-  const openEvent = (id) => { history.pushState(null, '', location.pathname + '?event=' + id); route(); };
-  const goList = () => { history.pushState(null, '', location.pathname); route(); };
+  const openEvent = (id) => { history.pushState(null, '', location.pathname + '?event=' + id); route(true); };
+  const goList = () => { history.pushState(null, '', location.pathname); route(true); };
 
   // ---- 起動 ----
   const showApp = (token) => {
@@ -280,7 +327,7 @@
     $('who-email').textContent = claims.email || '';
     $('who-groups').textContent = [].concat(claims['cognito:groups'] || []).join(', ') || 'なし';
     show('login', false); show('app', true);
-    route();
+    route(false);
   };
 
   const main = async () => {
@@ -294,7 +341,7 @@
       eventId = EVENT_ID.test(pending || '') ? pending : null;
       history.replaceState(null, '', location.pathname + (eventId ? '?event=' + eventId : ''));  // URLのcodeを消す
     } else if (params.get('error')) {
-      fatal('ログインできませんでした: ' + (params.get('error_description') || params.get('error'))); show('login', true); return;
+      fatal('ログインできませんでした: ' + (params.get('error_description') || params.get('error')) + '。もう一度ログインしてください。'); show('login', true); return;
     } else {
       const q = params.get('event');
       eventId = EVENT_ID.test(q || '') ? q : null;
@@ -308,15 +355,15 @@
   $('login-btn').addEventListener('click', () => startLogin().catch((e) => fatal(e.message)));
   $('logout-btn').addEventListener('click', logout);
   $('back-btn').addEventListener('click', goList);
-  window.addEventListener('popstate', () => { if (validToken()) route(); });
+  window.addEventListener('popstate', () => { if (validToken()) route(true); });
   $('open-btn').addEventListener('click', () => {
     const v = $('event-input').value.trim();
-    if (!EVENT_ID.test(v)) { showMessage('通知のIDの形が違います。', false); return; }
+    if (!EVENT_ID.test(v)) { showMessage('通知のIDは、英数字とハイフンを含む36文字です。Slackの通知から、コピーして入力してください。', false); return; }
     openEvent(v);
   });
   $('attest-btn').addEventListener('click', () => {
     const reason = $('reason').value.trim();
-    if (!reason) { showMessage('理由を入力してください。', false); return; }
+    if (!reason) { showMessage('申告には、変更した理由が必要です。理由を入力してください。', false); focusOn('reason'); return; }
     submit('attest', { reason }, $('attest-btn'));
   });
   $('approve-btn').addEventListener('click', () => submit('approve', {}, $('approve-btn')));
